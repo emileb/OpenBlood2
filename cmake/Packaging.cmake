@@ -121,7 +121,10 @@ function(blood2_package_application target)
         add_dependencies(${target} ${target}_languages)
     endif()
 
-    if(ANDROID)
+    if(ANDROID AND BLOOD2_OPENTOUCH)
+        # Loaded by the OpenTouch launcher, which packages the APK itself.
+        set_target_properties(${target} PROPERTIES OUTPUT_NAME openblood2)
+    elseif(ANDROID)
         set_target_properties(${target} PROPERTIES OUTPUT_NAME main)
         blood2_android_package(${target})
     endif()

@@ -17,6 +17,9 @@
 #include "app/session_playback.h"
 #include "app/setup_screen.h"
 #include "app/startup_movies.h"
+#ifdef BLOOD2_OPENTOUCH
+#include "mobile/opentouch_input.h"
+#endif
 #include "app/ui_runtime.h"
 #include "engine/capture.h"
 #include "engine/user_directory.h"
@@ -1345,6 +1348,9 @@ namespace OpenBlood2
                 }
                 if (!blocked && !menu.active && !xr_mode)
                 {
+#ifdef BLOOD2_OPENTOUCH
+                    OpenTouch::apply(input.controls, delta);
+#endif
                     apply_control_actions(input.controls, shell, false, &menu.settings, &localization, &localized_font);
                     shell.movement_input = input.controls.sample(false);
                     const auto fire = input.controls.sample_fire(false);
@@ -1458,6 +1464,14 @@ namespace OpenBlood2
                 selection.refresh(game->objects);
                 // A waiting loading screen still prepares the loaded world behind it.
                 const bool screen_shown = input.movie_screen || input.title_screen || loading.visible();
+#ifdef BLOOD2_OPENTOUCH
+                OpenTouch::set_screen(input.movie_screen                            ? OpenTouch::Screen::Movie
+                                      : screen_shown || input.credits_screen        ? OpenTouch::Screen::Blank
+                                      : !input.paused(menu) && !input.inspector && !input.message.active &&
+                                              game->client_shell.m_bInWorld
+                                          ? OpenTouch::Screen::Game
+                                          : OpenTouch::Screen::Menu);
+#endif
                 if (loading.waiting)
                 {
                     loading.clock += delta;

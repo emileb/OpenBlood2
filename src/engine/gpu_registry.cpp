@@ -255,7 +255,7 @@ namespace OpenBlood2
                 // Isotropic point filtering loses skin/wall detail at grazing angles.
                 info.min_filter = info.mag_filter = SDL_GPU_FILTER_LINEAR;
                 info.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_LINEAR;
-                info.enable_anisotropy = true;
+                info.enable_anisotropy = gpu_sampler_anisotropy;
                 info.max_anisotropy = 8;
             }
             info.address_mode_u = info.address_mode_v = info.address_mode_w =

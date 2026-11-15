@@ -24,6 +24,8 @@ option(BLOOD2_INSPECTOR "Build the in-game inspection UI" ON)
 option(BLOOD2_XR "Build OpenXR support (SDL_GPU sessions; the Quest preset enables it)" OFF)
 option(BLOOD2_GPU_TESTS "Register tests that open a real GPU window" OFF)
 option(BLOOD2_SANITIZERS "Enable ASan/UBSan on project code (Clang/GCC)" OFF)
+# Android library hosted by the OpenTouch launcher apps (see mobile/opentouch.cmake).
+option(BLOOD2_OPENTOUCH "Build for the OpenTouch Android launcher" OFF)
 set(BLOOD2_TEST_DATA_DIR "" CACHE PATH "Optional private Blood II installation for tests")
 set(BLOOD2_DEMO_DATA_DIR "" CACHE PATH "Optional private 1998 Blood II demo directory (B2Demo.rez) for tests")
 
@@ -70,8 +72,9 @@ add_library(blood2_client_weapons STATIC src/game/original/ViewWeapon.cpp)
 target_link_libraries(blood2_client_weapons PUBLIC engine_core)
 blood2_project_options(blood2_client_weapons)
 
+# Off under OpenTouch as well: the host app owns the crash signals there.
 set_source_files_properties(src/engine/crash_capture.cpp PROPERTIES
-    COMPILE_DEFINITIONS "BLOOD2_CRASH_SANITIZED=$<BOOL:${BLOOD2_SANITIZERS}>")
+    COMPILE_DEFINITIONS "BLOOD2_CRASH_SANITIZED=$<OR:$<BOOL:${BLOOD2_SANITIZERS}>,$<BOOL:${BLOOD2_OPENTOUCH}>>")
 if(BLOOD2_XR AND BLOOD2_BUILD_CLIENT)
     # SDL_GPU owns the OpenXR instance; the pinned SDL vendors the OpenXR 1.1 headers.
     target_sources(engine PRIVATE src/engine/xr/xr_runtime.cpp)
@@ -259,3 +262,7 @@ if(BUILD_TESTING)
 endif()
 
 target_sources(blood2_game PRIVATE src/game/presentation_effects.cpp)
+
+if(BLOOD2_OPENTOUCH)
+    include(mobile/opentouch.cmake)
+endif()

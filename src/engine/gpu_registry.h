@@ -7,6 +7,9 @@
 
 namespace OpenBlood2
 {
+    // False when the GPU device was created without sampler anisotropy (some phone GPUs).
+    inline bool gpu_sampler_anisotropy = true;
+
     // Generational GPU resource handle. Index 0 is null. Releasing or clearing a slot
     // changes its generation, so a stale handle resolves to nullptr, never to a reused object.
     template <typename Tag> struct GpuHandle

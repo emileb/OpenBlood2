@@ -1,0 +1,29 @@
+#pragma once
+// OpenTouch (Android launcher) touch input, implemented in mobile/game_interface.cpp.
+// The touch thread writes; the engine thread reads through these calls only.
+#include "app/input_actions.h"
+
+namespace OpenBlood2
+{
+    struct MovementControls;
+}
+
+namespace OpenBlood2::OpenTouch
+{
+    enum class Screen
+    {
+        Menu,  // Menus and text entry: tap-to-position mouse.
+        Game,  // Play: the game controls.
+        Movie, // Startup and cinematic movies: a tap skips (Escape).
+        Blank  // Title, loading and credits screens: a tap continues (Enter).
+    };
+    // Once per frame from the frontend.
+    void set_screen(Screen screen);
+
+    // Actions the touch controls hold down (movement, fire, use, items, ...).
+    bool held(InputAction action);
+
+    // Once per play frame, before the play input is sampled: queues touch commands
+    // (weapon slots, cycling, items), sends bound keys for interface actions, adds look.
+    void apply(MovementControls& controls, double seconds);
+} // namespace OpenBlood2::OpenTouch

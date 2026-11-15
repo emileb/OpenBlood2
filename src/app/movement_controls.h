@@ -1,6 +1,9 @@
 #pragma once
 #include "app/input_actions.h"
 #include "game/player_messages.h"
+#ifdef BLOOD2_OPENTOUCH
+#include "mobile/opentouch_input.h"
+#endif
 #include <SDL3/SDL_error.h>
 #include <SDL3/SDL_events.h>
 #include <SDL3/SDL_gamepad.h>
@@ -126,6 +129,10 @@ namespace OpenBlood2
         // OR of every bound source; mouse buttons count only while captured.
         bool held(InputAction action) const
         {
+#ifdef BLOOD2_OPENTOUCH
+            if (OpenTouch::held(action))
+                return true;
+#endif
             for (const auto& b : bindings.entries)
                 if (b.action == action && source_held(b))
                     return true;

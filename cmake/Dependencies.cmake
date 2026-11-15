@@ -55,17 +55,22 @@ set(SPDLOG_BUILD_TESTS OFF CACHE BOOL "" FORCE)
 set(SPDLOG_BUILD_EXAMPLE OFF CACHE BOOL "" FORCE)
 set(SPDLOG_INSTALL OFF CACHE BOOL "" FORCE)
 
-FetchContent_Declare(SDL3
-    URL https://codeload.github.com/libsdl-org/SDL/tar.gz/${BLOOD2_SDL_REVISION}
-    URL_HASH SHA256=b59f24752e8ac3322853b43d6d773dfbce4d175d9e2c1db1c4305d8fe565b4e6
-    DOWNLOAD_NAME SDL-${BLOOD2_SDL_REVISION}.tar.gz
-    DOWNLOAD_DIR "${PROJECT_SOURCE_DIR}/.cache/downloads"
-    DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-    PATCH_COMMAND "${CMAKE_COMMAND}" "-DSDL_SOURCE_DIR=<SOURCE_DIR>"
-        -P "${CMAKE_CURRENT_LIST_DIR}/PatchSdlProperties.cmake"
-        COMMAND "${CMAKE_COMMAND}" "-DSDL_SOURCE_DIR=<SOURCE_DIR>"
-        -P "${CMAKE_CURRENT_LIST_DIR}/PatchSdlXrSwapchain.cmake"
-    SYSTEM EXCLUDE_FROM_ALL)
+if(BLOOD2_OPENTOUCH)
+    # OpenTouch launcher host: its prebuilt libSDL3.so and NDK shims.
+    include("${PROJECT_SOURCE_DIR}/mobile/opentouch_deps.cmake")
+else()
+    FetchContent_Declare(SDL3
+        URL https://codeload.github.com/libsdl-org/SDL/tar.gz/${BLOOD2_SDL_REVISION}
+        URL_HASH SHA256=b59f24752e8ac3322853b43d6d773dfbce4d175d9e2c1db1c4305d8fe565b4e6
+        DOWNLOAD_NAME SDL-${BLOOD2_SDL_REVISION}.tar.gz
+        DOWNLOAD_DIR "${PROJECT_SOURCE_DIR}/.cache/downloads"
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        PATCH_COMMAND "${CMAKE_COMMAND}" "-DSDL_SOURCE_DIR=<SOURCE_DIR>"
+            -P "${CMAKE_CURRENT_LIST_DIR}/PatchSdlProperties.cmake"
+            COMMAND "${CMAKE_COMMAND}" "-DSDL_SOURCE_DIR=<SOURCE_DIR>"
+            -P "${CMAKE_CURRENT_LIST_DIR}/PatchSdlXrSwapchain.cmake"
+        SYSTEM EXCLUDE_FROM_ALL)
+endif()
 FetchContent_Declare(spdlog
     URL https://codeload.github.com/gabime/spdlog/tar.gz/${BLOOD2_SPDLOG_REVISION}
     URL_HASH SHA256=5097fb362e79a2bd7247beaf1f8377ed60e274fbe83a4b33e7b73383f0279022
@@ -73,7 +78,11 @@ FetchContent_Declare(spdlog
     DOWNLOAD_DIR "${PROJECT_SOURCE_DIR}/.cache/downloads"
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
     SYSTEM EXCLUDE_FROM_ALL)
-FetchContent_MakeAvailable(SDL3 spdlog)
+if(BLOOD2_OPENTOUCH)
+    FetchContent_MakeAvailable(spdlog)
+else()
+    FetchContent_MakeAvailable(SDL3 spdlog)
+endif()
 
 # ENet is always static; keep the setting local to its fetch.
 set(blood2_saved_shared_libs "${BUILD_SHARED_LIBS}")

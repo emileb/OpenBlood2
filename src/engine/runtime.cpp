@@ -1,6 +1,9 @@
 #include "engine/runtime.h"
 #include "build_info.h"
 #include "engine/world_shaders.h"
+#ifdef __ANDROID__
+#include "engine/gpu_registry.h"
+#endif
 
 namespace OpenBlood2
 {
@@ -25,7 +28,32 @@ namespace OpenBlood2
             error = SDL_GetError();
             return false;
         }
+#ifdef __ANDROID__
+        // Opt out of Vulkan features the renderer never uses; many phone GPUs lack them
+        // (drawIndirectFirstInstance on Adreno 5xx), and SDL requires them by default.
+        {
+            const SDL_PropertiesID props = SDL_CreateProperties();
+            SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_SPIRV_BOOLEAN,
+                                   (WorldShaderFormats & SDL_GPU_SHADERFORMAT_SPIRV) != 0);
+            SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_SHADERS_MSL_BOOLEAN,
+                                   (WorldShaderFormats & SDL_GPU_SHADERFORMAT_MSL) != 0);
+            SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_DEBUGMODE_BOOLEAN, gpu_debug);
+            SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN, false);
+            SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN, false);
+            SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN, false);
+            gpu = SDL_CreateGPUDeviceWithProperties(props);
+            if (!gpu)
+            {
+                // Some Mali GPUs have no samplerAnisotropy; retry and sample without it.
+                SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN, false);
+                gpu = SDL_CreateGPUDeviceWithProperties(props);
+                gpu_sampler_anisotropy = gpu == nullptr;
+            }
+            SDL_DestroyProperties(props);
+        }
+#else
         gpu = SDL_CreateGPUDevice(WorldShaderFormats, gpu_debug, nullptr);
+#endif
         if (!gpu || !SDL_ClaimWindowForGPUDevice(gpu, window))
         {
             error = SDL_GetError();
