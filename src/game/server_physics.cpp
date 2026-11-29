@@ -1,3 +1,4 @@
+#include "engine/shape_collision.h"
 #include "engine/world_model.h"
 #include "game/game_settings.h"
 #include "game/original/HandWeaponModel.h"
@@ -58,12 +59,37 @@ namespace OpenBlood2
         if (result == CollisionQuery::Invalid)
             return result;
         auto departed = nearest.departed;
+        // Broad phase: the box and shape sweeps are exact interval/triangle tests (1e-6
+        // tolerances), so a body whose bounds stay a unit clear of the swept box misses.
+        const DVector lo{std::min(from.x, to.x) - dims.x - 1, std::min(from.y, to.y) - dims.y - 1,
+                         std::min(from.z, to.z) - dims.z - 1},
+            hi{std::max(from.x, to.x) + dims.x + 1, std::max(from.y, to.y) + dims.y + 1,
+               std::max(from.z, to.z) + dims.z + 1};
         for (auto id : ids)
         {
             const auto* other = objects_.get(id);
             if (!other || other->life != Life::Alive || other->attachment || other->handle == ignore ||
                 other->handle == ignore_extra || !(other->state.m_Flags & FLAG_SOLID))
                 continue;
+            {
+                const auto* shape = (other->world_model ? other->world_model : other->container()).get();
+                DVector min, max;
+                if (!shape || (other->state.m_Flags & FLAG_BOXPHYSICS))
+                {
+                    const auto center = shape_bounds_center(other->state.m_Pos, shape);
+                    min = vector_subtract(center, other->dimensions);
+                    max = vector_add(center, other->dimensions);
+                }
+                else
+                {
+                    const auto offset = vector_subtract(other->state.m_Pos, shape->origin);
+                    min = vector_add(shape->min, offset);
+                    max = vector_add(shape->max, offset);
+                }
+                // Comparisons with NaN are false: invalid bodies still reach the strict sweep.
+                if (max.x < lo.x || max.y < lo.y || max.z < lo.z || min.x > hi.x || min.y > hi.y || min.z > hi.z)
+                    continue;
+            }
             if (const auto* eye = dynamic_cast<const SeeingEye*>(other->game.get());
                 eye && !eye->dropped && eye->m_hFiredFrom == ignore)
                 continue; // Let the owner move while its freshly thrown eye exits the body.
