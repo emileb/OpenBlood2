@@ -1,0 +1,15 @@
+# OpenTouch: the pinned ImGui SDL_GPU backend picks SPIR-V only for the "vulkan"
+# driver. The OpenTouch SDL fork's "gles" driver also takes SPIR-V.
+set(path "${IMGUI_SOURCE_DIR}/backends/imgui_impl_sdlgpu3.cpp")
+file(READ "${path}" source)
+set(original "if (strcmp(driver, \"vulkan\") == 0)")
+set(patched "if (strcmp(driver, \"vulkan\") == 0 || strcmp(driver, \"gles\") == 0)")
+string(FIND "${source}" "${patched}" already)
+if(already EQUAL -1)
+    string(FIND "${source}" "${original}" found)
+    if(found EQUAL -1)
+        message(FATAL_ERROR "ImGui SDL_GPU backend changed; review the gles shader selection patch")
+    endif()
+    string(REPLACE "${original}" "${patched}" source "${source}")
+    file(WRITE "${path}" "${source}")
+endif()

@@ -100,7 +100,9 @@ if(BLOOD2_BUILD_CLIENT)
         URL_HASH SHA256=b3d8f99838bb3ff05e14185562345f85e00c032da4d8fc277608d7898d847114
         DOWNLOAD_NAME imgui-${BLOOD2_IMGUI_REVISION}.tar.gz
         DOWNLOAD_DIR "${PROJECT_SOURCE_DIR}/.cache/downloads"
-        DOWNLOAD_EXTRACT_TIMESTAMP TRUE)
+        DOWNLOAD_EXTRACT_TIMESTAMP TRUE
+        PATCH_COMMAND "${CMAKE_COMMAND}" "-DIMGUI_SOURCE_DIR=<SOURCE_DIR>"
+            -P "${CMAKE_CURRENT_LIST_DIR}/PatchImguiSdlGpuGles.cmake")
     FetchContent_MakeAvailable(imgui_source)
     add_library(imgui STATIC
         "${imgui_source_SOURCE_DIR}/imgui.cpp"
