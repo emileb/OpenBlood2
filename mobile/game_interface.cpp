@@ -90,6 +90,20 @@ void PortableInit(int argc, const char **argv)
 
     OB_LOGI("PortableInit, user dir %s", getenv("BLOOD2_USER_DIR") ? getenv("BLOOD2_USER_DIR") : "(default)");
 
+    // The launcher's renderer choice; the engine rejects unknown arguments, so remove it.
+    int out = 0;
+    for (int i = 0; i < argc; i++)
+    {
+        if (!strcmp(argv[i], "--opentouch-gpu") && i + 1 < argc)
+        {
+            OB_LOGI("GPU driver: %s", argv[i + 1]);
+            SDL_SetHint(SDL_HINT_GPU_DRIVER, argv[++i]);
+            continue;
+        }
+        argv[out++] = argv[i];
+    }
+    argc = out;
+
     SDL_main(argc, (char **) argv);
 }
 
@@ -409,12 +423,20 @@ void OT::apply(MovementControls &controls, double seconds)
 
 // Linked with --wrap: every frame's swapchain acquire first updates the touch layer.
 extern "C" void frameControlsSDLCallback(void);
+extern "C" void SDL_SetSwapBufferCallBack(void (*pt2Func)(void));
 extern "C" bool __real_SDL_WaitAndAcquireGPUSwapchainTexture(SDL_GPUCommandBuffer *command_buffer, SDL_Window *window,
                                                              SDL_GPUTexture **swapchain_texture, Uint32 *w, Uint32 *h);
 
 extern "C" bool __wrap_SDL_WaitAndAcquireGPUSwapchainTexture(SDL_GPUCommandBuffer *command_buffer, SDL_Window *window,
                                                              SDL_GPUTexture **swapchain_texture, Uint32 *w, Uint32 *h)
 {
+    // The GLES driver presents through SDL's buffer swap, which would run the touch frame again.
+    static bool swapHookRemoved = false;
+    if (!swapHookRemoved)
+    {
+        SDL_SetSwapBufferCallBack(nullptr);
+        swapHookRemoved = true;
+    }
     frameControlsSDLCallback();
     return __real_SDL_WaitAndAcquireGPUSwapchainTexture(command_buffer, window, swapchain_texture, w, h);
 }

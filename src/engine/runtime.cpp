@@ -41,13 +41,24 @@ namespace OpenBlood2
             SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_CLIP_DISTANCE_BOOLEAN, false);
             SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_DEPTH_CLAMPING_BOOLEAN, false);
             SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_INDIRECT_DRAW_FIRST_INSTANCE_BOOLEAN, false);
-            gpu = SDL_CreateGPUDeviceWithProperties(props);
-            if (!gpu)
+
+            // Vulkan, then SDL's GLES driver, unless the launcher picked one (SDL_GPU_DRIVER).
+            const char* forced = SDL_GetHint(SDL_HINT_GPU_DRIVER);
+            const char* const order[] = {forced && *forced ? forced : "vulkan", forced && *forced ? nullptr : "gles"};
+            for (const char* name : order)
             {
-                // Some Mali GPUs have no samplerAnisotropy; retry and sample without it.
-                SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN, false);
+                if (!name || gpu)
+                    continue;
+                SDL_SetStringProperty(props, SDL_PROP_GPU_DEVICE_CREATE_NAME_STRING, name);
+                SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN, true);
                 gpu = SDL_CreateGPUDeviceWithProperties(props);
-                gpu_sampler_anisotropy = gpu == nullptr;
+                if (!gpu)
+                {
+                    // Some Mali GPUs have no samplerAnisotropy; retry and sample without it.
+                    SDL_SetBooleanProperty(props, SDL_PROP_GPU_DEVICE_CREATE_FEATURE_ANISOTROPY_BOOLEAN, false);
+                    gpu = SDL_CreateGPUDeviceWithProperties(props);
+                    gpu_sampler_anisotropy = gpu == nullptr;
+                }
             }
             SDL_DestroyProperties(props);
         }
