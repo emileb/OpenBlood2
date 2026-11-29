@@ -327,6 +327,10 @@ namespace OpenBlood2
             auto failed = [&](int code)
             {
                 spdlog::error("Frontend: {}", error);
+#ifdef BLOOD2_OPENTOUCH
+                if (interactive && OpenTouch::vulkan_fallback(error))
+                    return code;
+#endif
                 if (interactive)
                 {
                     std::filesystem::path logs;

@@ -41,6 +41,7 @@ extern "C" int SDL_main(int argc, char *argv[]);
 extern "C" SDL_Window *window = NULL;
 
 static int s_mouseTapMode = 1;
+static bool s_autoRenderer = true; // No --opentouch-gpu from the launcher.
 
 // Stick deadzone; past it the deflection is rescaled to 0..1.
 static const float MOVE_DEADZONE = 0.05f;
@@ -77,6 +78,28 @@ static void releaseAll()
     s_yawJoy = s_pitchJoy = 0;
 }
 
+// Written when Vulkan fails with the renderer on Auto; the launcher checks it too.
+static std::string vulkanFailedPath()
+{
+    const char *dir = getenv("BLOOD2_USER_DIR");
+    return std::string(dir ? dir : ".") + "/vulkan_failed.txt";
+}
+
+bool OT::vulkan_fallback(const std::string &error)
+{
+    const char *driver = SDL_GetHint(SDL_HINT_GPU_DRIVER);
+    if (!s_autoRenderer || (driver && *driver) ||
+        (error.find("vk") == std::string::npos && error.find("Vk") == std::string::npos))
+        return false;
+    FILE *marker = fopen(vulkanFailedPath().c_str(), "wb");
+    if (!marker)
+        return false;
+    fprintf(marker, "%s\n", error.c_str());
+    fclose(marker);
+    OB_LOGI("Vulkan failed, recorded for OpenGL ES next launch: %s", error.c_str());
+    return true;
+}
+
 void PortableInit(int argc, const char **argv)
 {
     // Preferences, controls, saves and logs go in user_files/openblood2 (the engine creates it).
@@ -98,11 +121,23 @@ void PortableInit(int argc, const char **argv)
         {
             OB_LOGI("GPU driver: %s", argv[i + 1]);
             SDL_SetHint(SDL_HINT_GPU_DRIVER, argv[++i]);
+            s_autoRenderer = false;
             continue;
         }
         argv[out++] = argv[i];
     }
     argc = out;
+
+    // Auto after Vulkan failed on this device: OpenGL ES.
+    if (s_autoRenderer)
+    {
+        if (FILE *marker = fopen(vulkanFailedPath().c_str(), "rb"))
+        {
+            fclose(marker);
+            OB_LOGI("GPU driver: gles (Vulkan failed here before: %s)", vulkanFailedPath().c_str());
+            SDL_SetHint(SDL_HINT_GPU_DRIVER, "gles");
+        }
+    }
 
     SDL_main(argc, (char **) argv);
 }

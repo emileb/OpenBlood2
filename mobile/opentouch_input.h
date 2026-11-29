@@ -3,6 +3,8 @@
 // The touch thread writes; the engine thread reads through these calls only.
 #include "app/input_actions.h"
 
+#include <string>
+
 namespace OpenBlood2
 {
     struct MovementControls;
@@ -30,4 +32,8 @@ namespace OpenBlood2::OpenTouch
     // Once per play frame, before the play input is sampled: queues touch commands
     // (weapon slots, cycling, items), sends bound keys for interface actions, adds look.
     void apply(MovementControls& controls, double seconds);
+
+    // A fatal stop: on a Vulkan error with the renderer on Auto, records it so later Auto
+    // launches use OpenGL ES, and returns true (the launcher restarts the game, no dialog).
+    bool vulkan_fallback(const std::string& error);
 } // namespace OpenBlood2::OpenTouch
