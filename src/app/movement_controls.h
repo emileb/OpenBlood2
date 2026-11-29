@@ -447,6 +447,11 @@ namespace OpenBlood2
                 result.mouse_forward = result.mouse_move ? -mouse_y * mouse_sensitivity * 10.f : 0;
                 result.mouse_strafe = strafe ? mouse_x * mouse_sensitivity * 4.f : 0;
             }
+#ifdef BLOOD2_OPENTOUCH
+            // Touch stick: analog, through the original's mouse-movement acceleration terms.
+            result.mouse_forward += OpenTouch::move_forward();
+            result.mouse_strafe += OpenTouch::move_strafe();
+#endif
             return result;
         }
         // Press actions: held state, refused (and re-armed only by a release) while play refuses input.

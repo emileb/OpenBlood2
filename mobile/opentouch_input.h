@@ -20,8 +20,12 @@ namespace OpenBlood2::OpenTouch
     // Once per frame from the frontend.
     void set_screen(Screen screen);
 
-    // Actions the touch controls hold down (movement, fire, use, items, ...).
+    // Actions the touch controls hold down (digital movement, fire, use, items, ...).
     bool held(InputAction action);
+
+    // The movement stick, analog in [-1, 1]: forward positive, strafe right positive.
+    float move_forward();
+    float move_strafe();
 
     // Once per play frame, before the play input is sampled: queues touch commands
     // (weapon slots, cycling, items), sends bound keys for interface actions, adds look.

@@ -16,6 +16,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <cmath>
 
 #include <android/log.h>
 
@@ -41,8 +42,8 @@ extern "C" SDL_Window *window = NULL;
 
 static int s_mouseTapMode = 1;
 
-// Stick past this moves (Blood II movement is digital, like its gamepad threshold).
-static const float MOVE_THRESHOLD = 0.3f;
+// Stick deadzone; past it the deflection is rescaled to 0..1.
+static const float MOVE_DEADZONE = 0.05f;
 
 // Look. Mouse mode: screen fractions to the engine's touch-camera window units.
 // Joystick mode: the base's rate to radians per second (about the gamepad's speeds).
@@ -342,18 +343,27 @@ void OT::set_screen(Screen screen)
 
 bool OT::held(InputAction action)
 {
-    if (s_held[size_t(action)])
-        return true;
+    return s_held[size_t(action)];
+}
 
-    // The base's strafe is positive to the right.
-    switch (action)
-    {
-        case InputAction::MoveForward:  return s_moveFwd > MOVE_THRESHOLD;
-        case InputAction::MoveBackward: return s_moveFwd < -MOVE_THRESHOLD;
-        case InputAction::StrafeLeft:   return s_moveSide < -MOVE_THRESHOLD;
-        case InputAction::StrafeRight:  return s_moveSide > MOVE_THRESHOLD;
-        default:                        return false;
-    }
+static float stickAxis(float v)
+{
+    const float magnitude = std::fabs(v);
+    if (magnitude <= MOVE_DEADZONE)
+        return 0;
+    const float scaled = std::min((magnitude - MOVE_DEADZONE) / (1 - MOVE_DEADZONE), 1.0f);
+    return v < 0 ? -scaled : scaled;
+}
+
+float OT::move_forward()
+{
+    return stickAxis(s_moveFwd);
+}
+
+// The base's strafe is positive to the right.
+float OT::move_strafe()
+{
+    return stickAxis(s_moveSide);
 }
 
 void OT::apply(MovementControls &controls, double seconds)
