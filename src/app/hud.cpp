@@ -12,6 +12,18 @@ namespace OpenBlood2
 {
     namespace
     {
+        // The original HUD is pixel-sized. Desktop HiDPI enlarges it through ImGui points; Android
+        // reports pixels, so scale it by the display scale, keeping at least a 480-line screen.
+        float hud_scale(float height)
+        {
+#ifdef __ANDROID__
+            const float dpi = ImGui::GetStyle().FontScaleDpi;
+            return std::clamp(std::min(dpi, height / 480.f), 1.f, 8.f);
+#else
+            (void)height;
+            return 1.f;
+#endif
+        }
         std::string authored_objective_key(std::string_view title, std::string_view text)
         {
             Sha256 digest;
@@ -523,7 +535,8 @@ namespace OpenBlood2
         constexpr unsigned max_width = 4096, max_height = 128;
         constexpr int margin = 10, max_lines = 4;
         const auto* viewport = ImGui::GetMainViewport();
-        const unsigned width = unsigned(std::clamp(viewport->Size.x, 0.f, float(max_width)));
+        const float k = hud_scale(viewport->Size.y);
+        const unsigned width = unsigned(std::clamp(viewport->Size.x / k, 0.f, float(max_width)));
         if (width <= 2 * margin)
             return true;
         const auto language = localization_ && localized_font_ ? localization_->language() : Language::English;
@@ -608,9 +621,9 @@ namespace OpenBlood2
             communication_height_ = height;
             communication_language_ = language;
         }
-        const ImVec2 p{viewport->Pos.x, viewport->Pos.y + margin};
+        const ImVec2 p{viewport->Pos.x, viewport->Pos.y + margin * k};
         ImGui::GetBackgroundDrawList()->AddImage((ImTextureID)(intptr_t)communication_texture_, p,
-            {p.x + communication_width_, p.y + communication_height_}, {0, 0},
+            {p.x + communication_width_ * k, p.y + communication_height_ * k}, {0, 0},
             {float(communication_width_) / max_width, float(communication_height_) / max_height});
         return true;
     }
@@ -661,7 +674,10 @@ namespace OpenBlood2
                 return false;
             }
         }
-        if (h.visible && !status_->Update(h.stats, unsigned(viewport->Size.x), unsigned(viewport->Size.y)))
+        // Laid out on a virtual screen of size / k, then drawn k times larger (see hud_scale).
+        const float k = hud_scale(viewport->Size.y);
+        const ImVec2 size{viewport->Size.x / k, viewport->Size.y / k};
+        if (h.visible && !status_->Update(h.stats, unsigned(size.x), unsigned(size.y)))
         {
             error = status_->canvas.error.empty() ? "Invalid original HUD state" : status_->canvas.error;
             return false;
@@ -784,6 +800,7 @@ namespace OpenBlood2
         if (uploaded_revision_ != status_->revision && !upload(error))
             return false;
         auto* draw = ImGui::GetBackgroundDrawList();
+        const int first_vertex = draw->VtxBuffer.Size;
         unsigned offset = 0, i = 0;
         for (const auto* tab : status_->tabs())
         {
@@ -864,22 +881,27 @@ namespace OpenBlood2
             {
                 if (!surface)
                     continue;
-                const ImVec2 p{viewport->Pos.x + viewport->Size.x - surface->width - 5,
+                const ImVec2 p{viewport->Pos.x + size.x - surface->width - 5,
                                viewport->Pos.y + (slot == team_x ? 5 : team_height + 10)};
                 draw->AddImage((ImTextureID)(intptr_t)texture_, p, {p.x + surface->width, p.y + surface->height},
                                {float(slot) / atlas_width, 0},
                                {float(slot + surface->width) / atlas_width, float(surface->height) / atlas_height});
             }
         }
+        for (int v = first_vertex; k != 1 && v < draw->VtxBuffer.Size; ++v)
+        {
+            auto& pos = draw->VtxBuffer[v].pos;
+            pos = {viewport->Pos.x + (pos.x - viewport->Pos.x) * k, viewport->Pos.y + (pos.y - viewport->Pos.y) * k};
+        }
         if (!draw_communication(h.communication, resources, error))
             return false;
         if (h.crosshair_visible)
         {
-            const auto rect = original_crosshair_rect({0, 0, int(viewport->Size.x), int(viewport->Size.y)},
-                                                      crosshair_->width, crosshair_->height);
+            const auto rect = original_crosshair_rect({0, 0, int(size.x), int(size.y)}, crosshair_->width,
+                                                      crosshair_->height);
             draw->AddImage(
-                (ImTextureID)(intptr_t)texture_, {viewport->Pos.x + rect.left, viewport->Pos.y + rect.top},
-                {viewport->Pos.x + rect.right, viewport->Pos.y + rect.bottom}, {float(crosshair_x) / atlas_width, 0},
+                (ImTextureID)(intptr_t)texture_, {viewport->Pos.x + rect.left * k, viewport->Pos.y + rect.top * k},
+                {viewport->Pos.x + rect.right * k, viewport->Pos.y + rect.bottom * k}, {float(crosshair_x) / atlas_width, 0},
                 {float(crosshair_x + crosshair_->width) / atlas_width, float(crosshair_->height) / atlas_height});
         }
         return true;
