@@ -9,6 +9,7 @@
 #include "game/server_adapter.h"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <map>
 #include <sstream>
 
@@ -26,6 +27,38 @@ namespace OpenBlood2
             return (r.state.m_Flags & FLAG_STAIRSTEP) && (r.state.m_Flags & FLAG_SOLID) && half > skin ? skin * .5f
                                                                                                        : 0.f;
         }
+        // Broad phase: the box and shape sweeps are exact interval/triangle tests (1e-6
+        // tolerances), so a body whose bounds stay a unit clear of the swept box misses.
+        struct SweptBounds
+        {
+            DVector lo, hi;
+            SweptBounds(DVector from, DVector to, DVector dims)
+                : lo{std::min(from.x, to.x) - dims.x - 1, std::min(from.y, to.y) - dims.y - 1,
+                     std::min(from.z, to.z) - dims.z - 1},
+                  hi{std::max(from.x, to.x) + dims.x + 1, std::max(from.y, to.y) + dims.y + 1,
+                     std::max(from.z, to.z) + dims.z + 1}
+            {
+            }
+            bool clear_of(const ObjectRecord& other) const
+            {
+                const auto* shape = (other.world_model ? other.world_model : other.container()).get();
+                DVector min, max;
+                if (!shape || (other.state.m_Flags & FLAG_BOXPHYSICS))
+                {
+                    const auto center = shape_bounds_center(other.state.m_Pos, shape);
+                    min = vector_subtract(center, other.dimensions);
+                    max = vector_add(center, other.dimensions);
+                }
+                else
+                {
+                    const auto offset = vector_subtract(other.state.m_Pos, shape->origin);
+                    min = vector_add(shape->min, offset);
+                    max = vector_add(shape->max, offset);
+                }
+                // Comparisons with NaN are false: invalid bodies still reach the strict sweep.
+                return max.x < lo.x || max.y < lo.y || max.z < lo.z || min.x > hi.x || min.y > hi.y || min.z > hi.z;
+            }
+        };
     } // namespace
     bool ServerAdapter::CollectObjectsTouchingSphere(DVector center, float radius, std::vector<HOBJECT>& output)
     {
@@ -59,37 +92,13 @@ namespace OpenBlood2
         if (result == CollisionQuery::Invalid)
             return result;
         auto departed = nearest.departed;
-        // Broad phase: the box and shape sweeps are exact interval/triangle tests (1e-6
-        // tolerances), so a body whose bounds stay a unit clear of the swept box misses.
-        const DVector lo{std::min(from.x, to.x) - dims.x - 1, std::min(from.y, to.y) - dims.y - 1,
-                         std::min(from.z, to.z) - dims.z - 1},
-            hi{std::max(from.x, to.x) + dims.x + 1, std::max(from.y, to.y) + dims.y + 1,
-               std::max(from.z, to.z) + dims.z + 1};
+        const SweptBounds path(from, to, dims);
         for (auto id : ids)
         {
             const auto* other = objects_.get(id);
             if (!other || other->life != Life::Alive || other->attachment || other->handle == ignore ||
-                other->handle == ignore_extra || !(other->state.m_Flags & FLAG_SOLID))
+                other->handle == ignore_extra || !(other->state.m_Flags & FLAG_SOLID) || path.clear_of(*other))
                 continue;
-            {
-                const auto* shape = (other->world_model ? other->world_model : other->container()).get();
-                DVector min, max;
-                if (!shape || (other->state.m_Flags & FLAG_BOXPHYSICS))
-                {
-                    const auto center = shape_bounds_center(other->state.m_Pos, shape);
-                    min = vector_subtract(center, other->dimensions);
-                    max = vector_add(center, other->dimensions);
-                }
-                else
-                {
-                    const auto offset = vector_subtract(other->state.m_Pos, shape->origin);
-                    min = vector_add(shape->min, offset);
-                    max = vector_add(shape->max, offset);
-                }
-                // Comparisons with NaN are false: invalid bodies still reach the strict sweep.
-                if (max.x < lo.x || max.y < lo.y || max.z < lo.z || min.x > hi.x || min.y > hi.y || min.z > hi.z)
-                    continue;
-            }
             if (const auto* eye = dynamic_cast<const SeeingEye*>(other->game.get());
                 eye && !eye->dropped && eye->m_hFiredFrom == ignore)
                 continue; // Let the owner move while its freshly thrown eye exits the body.
@@ -594,11 +603,13 @@ namespace OpenBlood2
                 }
             }
             auto reached = found ? nearest.point : end;
+            const SweptBounds path(position, reached, r->dimensions);
             for (auto id : ids)
             {
                 const auto* other = objects_.get(id);
                 if (!other || other->handle == h || other->life != Life::Alive || other->attachment ||
-                    other->container() || !((other->state.m_Flags | r->state.m_Flags) & FLAG_TOUCH_NOTIFY))
+                    other->container() || !((other->state.m_Flags | r->state.m_Flags) & FLAG_TOUCH_NOTIFY) ||
+                    path.clear_of(*other))
                     continue;
                 CollisionHit hit;
                 if (sweep_object(*other, position, reached, r->dimensions, hit) == CollisionQuery::Hit)
@@ -775,7 +786,9 @@ namespace OpenBlood2
             {
                 ContainerPhysics physics{
                     r->handle, r->velocity, r->acceleration, dt, (r->state.m_Flags & FLAG_GRAVITY) != 0, false, false};
-                if (!affect_containers(r->handle, physics))
+                const auto incoming = r->velocity;
+                bool messaged = false;
+                if (!affect_containers(r->handle, physics, &messaged))
                     return false;
                 if (r->life != Life::Alive)
                     break;
@@ -826,7 +839,17 @@ namespace OpenBlood2
                 // Explicit MoveObject queries and every representable move stay strict.
                 if (destination.x == r->state.m_Pos.x && destination.y == r->state.m_Pos.y &&
                     destination.z == r->state.m_Pos.z)
+                {
+                    // A body at rest: no callback ran and nothing changed, so every remaining
+                    // substep of this frame would repeat this one exactly.
+                    if (!messaged && !std::memcmp(&incoming, &r->velocity, sizeof(incoming)))
+                    {
+                        if (r->world_body || r->character_body || r->model_body)
+                            r->body_steps += steps - i - 1;
+                        break;
+                    }
                     continue;
+                }
                 if (const auto moved = MoveObject(r->handle, &destination); moved != DE_OK)
                 {
                     // Replacement policy: a touch-only pickup that cannot move (it starts inside

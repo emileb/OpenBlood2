@@ -78,7 +78,7 @@ namespace OpenBlood2
         }
         return true;
     }
-    bool ServerAdapter::affect_containers(HOBJECT object, ContainerPhysics& physics)
+    bool ServerAdapter::affect_containers(HOBJECT object, ContainerPhysics& physics, bool* messaged)
     {
         auto* body = objects_.get(object);
         if (!body || body->life != Life::Alive)
@@ -89,6 +89,8 @@ namespace OpenBlood2
             if (!r || r->life != Life::Alive || !r->container() ||
                 !r->container()->overlaps(object_bounds_center(*body), body->dimensions))
                 continue;
+            if (messaged)
+                *messaged = true;
             if (!objects_.engine_message(r->handle, MID_AFFECTPHYSICS, &physics))
                 return false;
             if (body->life != Life::Alive)

@@ -521,7 +521,8 @@ namespace OpenBlood2
                                    StartOverlap start = StartOverlap::Block);
         std::optional<DVector> leave_box_overlap(HOBJECT, DVector center, DVector half, const CollisionHit&,
                                                  const std::vector<ObjectId>&);
-        bool affect_containers(HOBJECT, ContainerPhysics&);
+        // `messaged`: set when a container received MID_AFFECTPHYSICS.
+        bool affect_containers(HOBJECT, ContainerPhysics&, bool* messaged = nullptr);
         struct BodyPath
         {
             DVector from{}, to{};
