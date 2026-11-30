@@ -402,7 +402,9 @@ namespace OpenBlood2
             v.right = gain * (v.request.space != SoundSpace::Spatial ? 1 : std::sqrt((1 + pan) * .5f));
             const auto& clip = *v.clip;
             const double increment = double(clip.rate) / rate;
-            for (std::size_t frame = 0; frame < count; ++frame)
+            // An inaudible voice adds nothing to the mix (and reads no streamed samples).
+            const bool audible = v.left != 0 || v.right != 0;
+            for (std::size_t frame = 0; audible && frame < count; ++frame)
             {
                 auto cursor = v.cursor + frame * increment;
                 if (v.request.loop)
