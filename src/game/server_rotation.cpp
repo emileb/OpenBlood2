@@ -66,10 +66,53 @@ namespace OpenBlood2
             ObjectRecord* object;
             DVector position;
             bool rider;
+            bool reachable; // Can meet the mover during this move.
             bool moved = false;
             std::vector<DVector> path;
         };
         std::vector<Body> bodies;
+        // Broad phase: every vertex of every step stays within `radius` of the mover's
+        // position, which stays within arm + residual of the pivot. A body whose bounds are
+        // 3 units clear of that sphere and of the current shape (step padding is at most
+        // .502, the support probe 1.02) misses every exact test below and cannot ride.
+        struct Box
+        {
+            DVector min, max;
+            void add(DVector p)
+            {
+                min = {std::min(min.x, p.x), std::min(min.y, p.y), std::min(min.z, p.z)};
+                max = {std::max(max.x, p.x), std::max(max.y, p.y), std::max(max.z, p.z)};
+            }
+        };
+        // Shape bounds and box bounds together: the exact tests use either.
+        auto bounds = [](const ObjectRecord& object)
+        {
+            Box box{vector_subtract(object.state.m_Pos, object.dimensions),
+                    vector_add(object.state.m_Pos, object.dimensions)};
+            if (const auto* shape = (object.world_model ? object.world_model : object.container()).get())
+            {
+                const auto offset = vector_subtract(object.state.m_Pos, shape->origin);
+                const auto center = vector_add(vector_scale(vector_add(shape->min, shape->max), .5f), offset);
+                for (auto corner : {vector_add(shape->min, offset), vector_add(shape->max, offset),
+                                    vector_subtract(center, object.dimensions), vector_add(center, object.dimensions)})
+                    box.add(corner);
+            }
+            return box;
+        };
+        auto reach = bounds(*mover);
+        const float sphere = radius + length(arm) + length(residual);
+        reach.add({move.pivot.x - sphere, move.pivot.y - sphere, move.pivot.z - sphere});
+        reach.add({move.pivot.x + sphere, move.pivot.y + sphere, move.pivot.z + sphere});
+        auto in_reach = [&](const ObjectRecord& body)
+        {
+            const auto box = bounds(body);
+            // Comparisons with NaN are false: invalid bodies stay in the exact tests.
+            return !(box.max.x < reach.min.x - 3 || box.max.y < reach.min.y - 3 || box.max.z < reach.min.z - 3 ||
+                     box.min.x > reach.max.x + 3 || box.min.y > reach.max.y + 3 || box.min.z > reach.max.z + 3);
+        };
+        // engaged: a body is in reach. shaped: one of them is tested against the mover's triangles.
+        bool engaged = false, shaped = false;
+        const bool box = (mover->state.m_Flags & FLAG_BOXPHYSICS) != 0;
         auto blocked = [&](HOBJECT other)
         {
             ++mover->mover_blocks;
@@ -88,36 +131,53 @@ namespace OpenBlood2
                 if (body->world_model && !body->world_body && !mover->world_body &&
                     (mover->state.m_Flags & FLAG_GOTHRUWORLD) && (body->state.m_Flags & FLAG_GOTHRUWORLD))
                     continue;
+                const bool reachable = in_reach(*body);
+                engaged |= reachable;
+                shaped |= reachable && !body->world_model && !box;
                 MovementState support;
-                const bool rider = !body->world_model && !(body->state.m_Flags & FLAG_DONTFOLLOWSTANDING) &&
-                                   GetMovementState(body->handle, support) && support.standing &&
-                                   support.ground_object == handle;
-                bodies.push_back({body, body->state.m_Pos, rider, false, {}});
+                const bool rider =
+                    reachable && !body->world_model && !(body->state.m_Flags & FLAG_DONTFOLLOWSTANDING) &&
+                    GetMovementState(body->handle, support) && support.standing && support.ground_object == handle;
+                bodies.push_back({body, body->state.m_Pos, rider, reachable, false, {}});
             }
         auto previous = mover->world_model;
+        auto old_min = previous->min, old_max = previous->max, old_origin = previous->origin;
         auto old_position = mover->state.m_Pos;
         auto old_rotation = mover->state.m_Rotation;
         std::shared_ptr<ContainerShape> shape;
         DRotation rotation;
         DVector position;
         std::size_t affected = 0;
-        for (unsigned step = 1; step <= count; ++step)
+        // With nothing in reach only the final pose matters: each step's shape is built from
+        // the base, not the previous step. Free debris still sweeps the world at every step.
+        for (unsigned step = engaged || mover->world_body ? 1 : count; step <= count; ++step)
         {
             const auto t = static_cast<float>(step) / static_cast<float>(count);
             rotation = rotation_from_euler(vector_add(move.from_angles, vector_scale(angles, t)));
             position = vector_add(vector_add(move.pivot, rotate_vector(arm, rotation)), vector_scale(residual, 1 - t));
-            shape = std::make_shared<ContainerShape>(base);
-            if (!shape->transform(multiply_rotation(rotation, inverse_rotation(mover->world_model_basis)), position))
+            // World models and box movers only meet the mover's bounds: skip the collision
+            // rebuild of every intermediate step.
+            const auto turn = multiply_rotation(rotation, inverse_rotation(mover->world_model_basis));
+            DVector min, max;
+            if (shaped || step == count)
+            {
+                shape = std::make_shared<ContainerShape>(base);
+                if (!shape->transform(turn, position))
+                    return MoverResult::Invalid;
+                min = shape->min;
+                max = shape->max;
+            }
+            else if (!base.transformed_bounds(turn, position, min, max))
                 return MoverResult::Invalid;
             if (mover->world_body)
             {
                 // Unlike a kinematic brush, free debris must not rotate into the
                 // primary world. Sweep a conservative bound over this angular step.
-                const auto center = vector_scale(vector_add(shape->min, shape->max), .5f);
-                const auto previous_center = vector_add(vector_scale(vector_add(previous->min, previous->max), .5f),
-                                                        vector_subtract(old_position, previous->origin));
-                const auto old_half = vector_scale(vector_subtract(previous->max, previous->min), .5f);
-                const auto half = vector_scale(vector_subtract(shape->max, shape->min), .5f);
+                const auto center = vector_scale(vector_add(min, max), .5f);
+                const auto previous_center = vector_add(vector_scale(vector_add(old_min, old_max), .5f),
+                                                        vector_subtract(old_position, old_origin));
+                const auto old_half = vector_scale(vector_subtract(old_max, old_min), .5f);
+                const auto half = vector_scale(vector_subtract(max, min), .5f);
                 const DVector extent{std::max(old_half.x, half.x) + padding.x, std::max(old_half.y, half.y) + padding.y,
                                      std::max(old_half.z, half.z) + padding.z};
                 CollisionHit hit;
@@ -130,16 +190,15 @@ namespace OpenBlood2
             const auto delta_rotation = multiply_rotation(rotation, inverse_rotation(old_rotation));
             for (auto& body : bodies)
             {
+                if (!body.reachable)
+                    continue;
                 auto& record = *body.object;
                 CollisionHit contact;
-                const auto old_offset = vector_subtract(old_position, previous->origin);
+                const auto old_offset = vector_subtract(old_position, old_origin);
                 const auto local = vector_subtract(body.position, old_offset);
                 const auto expanded = vector_add(record.dimensions, padding);
-                const bool box = (mover->state.m_Flags & FLAG_BOXPHYSICS) != 0;
-                const auto old_center = vector_scale(vector_add(previous->min, previous->max), .5f);
-                const auto old_half = vector_scale(vector_subtract(previous->max, previous->min), .5f);
-                const auto query = box ? sweep_box(local, local, expanded, old_center, old_half, contact)
-                                       : previous->sweep(local, local, expanded, contact);
+                const auto old_center = vector_scale(vector_add(old_min, old_max), .5f);
+                const auto old_half = vector_scale(vector_subtract(old_max, old_min), .5f);
                 if (record.world_model)
                 {
                     const auto center = vector_add(old_center, old_offset);
@@ -148,6 +207,8 @@ namespace OpenBlood2
                         return blocked(record.handle);
                     continue;
                 }
+                const auto query = box ? sweep_box(local, local, expanded, old_center, old_half, contact)
+                                       : previous->sweep(local, local, expanded, contact);
                 if (!body.rider && query == CollisionQuery::Miss)
                     continue;
                 if (query == CollisionQuery::Invalid ||
@@ -163,10 +224,8 @@ namespace OpenBlood2
                 {
                     CollisionHit hit;
                     if (box)
-                        return sweep_box(point, point, record.dimensions,
-                                         vector_scale(vector_add(shape->min, shape->max), .5f),
-                                         vector_scale(vector_subtract(shape->max, shape->min), .5f),
-                                         hit) != CollisionQuery::Miss;
+                        return sweep_box(point, point, record.dimensions, vector_scale(vector_add(min, max), .5f),
+                                         vector_scale(vector_subtract(max, min), .5f), hit) != CollisionQuery::Miss;
                     return shape->sweep(point, point, record.dimensions, hit) != CollisionQuery::Miss;
                 };
                 // AABBs do not rotate with their centers. A bounded forward
@@ -193,8 +252,8 @@ namespace OpenBlood2
                     CollisionHit contact;
                     const auto query =
                         box ? sweep_box(body.position, body.position, record.dimensions,
-                                        vector_scale(vector_add(shape->min, shape->max), .5f),
-                                        vector_scale(vector_subtract(shape->max, shape->min), .5f), contact)
+                                        vector_scale(vector_add(min, max), .5f),
+                                        vector_scale(vector_subtract(max, min), .5f), contact)
                             : shape->sweep(body.position, body.position, record.dimensions, contact);
                     if (query == CollisionQuery::Miss)
                         continue;
@@ -251,6 +310,9 @@ namespace OpenBlood2
                                 return blocked(bodies[j].object->handle);
                         }
             previous = shape;
+            old_min = min;
+            old_max = max;
+            old_origin = position;
             old_rotation = rotation;
             old_position = position;
         }

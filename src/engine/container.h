@@ -12,6 +12,8 @@ namespace OpenBlood2
         // including open/non-manifold meshes. Volumes retain strict closed/planar validation.
         bool build(const WorldModel&, DRotation, std::string& error, bool triangulated = false);
         bool transform(DRotation, DVector destination);
+        // The bounds transform() would give; the shape stays as it is.
+        bool transformed_bounds(DRotation, DVector destination, DVector& min, DVector& max) const;
         bool contains(DVector point) const;
         bool overlaps(DVector center, DVector half) const;
         CollisionQuery sweep(DVector from, DVector to, DVector half, CollisionHit&, double allowed_penetration = 0,

@@ -52,6 +52,27 @@ namespace OpenBlood2
         origin = destination;
         return true;
     }
+    bool ContainerShape::transformed_bounds(DRotation q, DVector destination, DVector& low, DVector& high) const
+    {
+        if (triangles.empty() || !physics_vector(destination))
+            return false;
+        bool first = true;
+        for (const auto& triangle : triangles)
+            for (auto point : triangle)
+            {
+                point = vector_add(destination, rotate_vector(vector_subtract(point, origin), q));
+                if (!physics_vector(point))
+                    return false;
+                if (first)
+                {
+                    low = high = point;
+                    first = false;
+                }
+                low = {std::min(low.x, point.x), std::min(low.y, point.y), std::min(low.z, point.z)};
+                high = {std::max(high.x, point.x), std::max(high.y, point.y), std::max(high.z, point.z)};
+            }
+        return true;
+    }
     bool ContainerShape::build(const WorldModel& source, DRotation rotation, std::string& error, bool triangulated)
     {
         *this = {};
