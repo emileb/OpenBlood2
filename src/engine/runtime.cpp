@@ -61,6 +61,9 @@ namespace OpenBlood2
                 }
             }
             SDL_DestroyProperties(props);
+            // With SDL's default of 2, Vulkan waits on the display every frame (Pixel 2: 22 fps, not 47).
+            if (gpu)
+                SDL_SetGPUAllowedFramesInFlight(gpu, 3);
         }
 #else
         gpu = SDL_CreateGPUDevice(WorldShaderFormats, gpu_debug, nullptr);
