@@ -76,6 +76,13 @@ void TouchInterface::createControls(std::string filesPath)
     tcMenuMain->addControl(new touchcontrols::Button("gyro", touchcontrols::RectF(24, 0, 26, 2), "gyro", KEY_SHOW_GYRO));
     tcMenuMain->addControl(new touchcontrols::Button("load_save_touch", touchcontrols::RectF(20, 0, 22, 2), "touchscreen_save", KEY_LOAD_SAVE_CONTROLS));
 
+    // Small arrows: menu rows are fiddly with the tap mouse.
+    tcMenuMain->addControl(new touchcontrols::Button("up_arrow", touchcontrols::RectF(22, 12, 24, 14), "arrow_up", PORT_ACT_MENU_UP));
+    tcMenuMain->addControl(new touchcontrols::Button("down_arrow", touchcontrols::RectF(22, 14, 24, 16), "arrow_down", PORT_ACT_MENU_DOWN));
+    tcMenuMain->addControl(new touchcontrols::Button("left_arrow", touchcontrols::RectF(20, 14, 22, 16), "arrow_left", PORT_ACT_MENU_LEFT));
+    tcMenuMain->addControl(new touchcontrols::Button("right_arrow", touchcontrols::RectF(24, 14, 26, 16), "arrow_right", PORT_ACT_MENU_RIGHT));
+    tcMenuMain->addControl(new touchcontrols::Button("enter", touchcontrols::RectF(0, 13, 3, 16), "enter", PORT_ACT_MENU_SELECT));
+
     // Left mouse button
     touchcontrols::Button *b = new touchcontrols::Button("left_mouse", touchcontrols::RectF(23, 4, 26, 7), "left_mouse", PORT_ACT_MOUSE_LEFT);
     b->setAllowPassThrough(false);
