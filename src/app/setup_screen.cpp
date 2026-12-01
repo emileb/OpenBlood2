@@ -316,7 +316,8 @@ namespace OpenBlood2
         ImGui::SetCursorPosX((io.DisplaySize.x - width) / 2);
         ImGui::BeginChild("##column", {width, 0});
 
-        ImGui::PushFont(nullptr, em * 1.8f);
+        // PushFont takes the size before the display scale; em already includes it.
+        ImGui::PushFont(nullptr, ImGui::GetStyle().FontSizeBase * 1.8f);
         ImGui::TextUnformatted("OpenBlood 2");
         ImGui::PopFont();
         ImGui::SameLine();
@@ -326,7 +327,7 @@ namespace OpenBlood2
         if (localized_font)
         {
             // Autonyms need the localized face even while the rest of the screen uses English.
-            ImGui::PushFont(localized_font, em);
+            ImGui::PushFont(localized_font, 0.0f);
             ImGui::SetNextItemWidth(12 * em);
             language_picker_open_ =
                 ImGui::BeginCombo(widget("setup.language", "Language").c_str(), language_name(language).data());
