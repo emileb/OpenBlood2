@@ -388,7 +388,12 @@ namespace OpenBlood2
 #else
             menu.multiplayer = !xr_mode && !config.demo && !config.nightmares && config.overlays.empty();
 #endif
+#ifdef BLOOD2_OPENTOUCH
+            // The launcher picks the game data; Options has its own language row.
+            menu.setup = false;
+#else
             menu.setup = true;
+#endif
             menu.settings = preferences.settings;
             // Saved games (decision 1): the per-user directory, never in smoke runs or the demo (decision 7).
             SaveFlow saves;
