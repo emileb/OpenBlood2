@@ -107,8 +107,12 @@ void TouchInterface::createControls(std::string filesPath)
     tcGameMain->addControl(new touchcontrols::Button("flashlight", touchcontrols::RectF(4, 0, 6, 2), "flashlight", PORT_ACT_FLASH_LIGHT, false, false, "Flashlight"));
     tcGameMain->addControl(new touchcontrols::Button("medkit", touchcontrols::RectF(6, 0, 8, 2), "medikit", PORT_ACT_MEDKIT, false, true, "Medkit"));
     tcGameMain->addControl(new touchcontrols::Button("binoculars", touchcontrols::RectF(10, 0, 12, 2), "zoom", PORT_ACT_ZOOM_IN, false, true, "Binoculars"));
-    tcGameMain->addControl(new touchcontrols::Button("night_goggles", touchcontrols::RectF(12, 0, 14, 2), "key_n", PORT_ACT_DF_NIGHT_VISION, false, true, "Night goggles"));
+    tcGameMain->addControl(new touchcontrols::Button("night_goggles", touchcontrols::RectF(20, 0, 22, 2), "key_n", PORT_ACT_DF_NIGHT_VISION, false, true, "Night goggles"));
     tcGameMain->addControl(new touchcontrols::Button("third_person", touchcontrols::RectF(14, 0, 16, 2), "camera", PORT_ACT_THIRD_PERSON, false, true, "Third person"));
+    tcGameMain->addControl(new touchcontrols::Button("the_eye", touchcontrols::RectF(16, 0, 18, 2), "radar", PORT_ACT_B2_EYE, false, true, "The Eye"));
+    tcGameMain->addControl(new touchcontrols::Button("detonate", touchcontrols::RectF(18, 0, 20, 2), "ammo", PORT_ACT_B2_DETONATE, false, true, "Detonate remote bombs"));
+    tcGameMain->addControl(new touchcontrols::Button("drop_weapon", touchcontrols::RectF(3, 3, 5, 5), "inventory_drop", PORT_ACT_B2_DROP_WEAPON, false, true, "Drop weapon"));
+    tcGameMain->addControl(new touchcontrols::Button("turn_around", touchcontrols::RectF(19, 3, 21, 5), "swap", PORT_ACT_B2_TURN_AROUND, false, true, "Turn around"));
 
     tcGameMain->addControl(new touchcontrols::Button("keyboard", touchcontrols::RectF(8, 0, 10, 2), "keyboard", KEY_SHOW_KBRD, false, false, "Show Keyboard"));
     tcGameMain->addControl(new touchcontrols::Button("jump", touchcontrols::RectF(24, 3, 26, 5), "jump", PORT_ACT_JUMP, false, false, "Jump"));
@@ -215,25 +219,25 @@ void TouchInterface::createControls(std::string filesPath)
 
     //Custom Controls -------------------------------------------
     //------------------------------------------------------
-    tcCustomButtons->addControl(new touchcontrols::Button("A", touchcontrols::RectF(5, 5, 7, 7), "Custom_1", PORT_ACT_CUSTOM_0, false, false, "Custom 1 (H)", touchcontrols::COLOUR_RED2));
-    tcCustomButtons->addControl(new touchcontrols::Button("B", touchcontrols::RectF(7, 5, 9, 7), "Custom_2", PORT_ACT_CUSTOM_1, false, false, "Custom 2 (I)", touchcontrols::COLOUR_RED2));
-    tcCustomButtons->addControl(new touchcontrols::Button("C", touchcontrols::RectF(5, 7, 7, 9), "Custom_3", PORT_ACT_CUSTOM_2, false, false, "Custom 3 (J)", touchcontrols::COLOUR_BLUE1));
+    tcCustomButtons->addControl(new touchcontrols::Button("A", touchcontrols::RectF(5, 5, 7, 7), "Custom_1", PORT_ACT_CUSTOM_0, false, false, "Custom 1 (J)", touchcontrols::COLOUR_RED2));
+    tcCustomButtons->addControl(new touchcontrols::Button("B", touchcontrols::RectF(7, 5, 9, 7), "Custom_2", PORT_ACT_CUSTOM_1, false, false, "Custom 2 (K)", touchcontrols::COLOUR_RED2));
+    tcCustomButtons->addControl(new touchcontrols::Button("C", touchcontrols::RectF(5, 7, 7, 9), "Custom_3", PORT_ACT_CUSTOM_2, false, false, "Custom 3 (M)", touchcontrols::COLOUR_BLUE1));
 
-    tcCustomButtons->addControl(new touchcontrols::Button("D", touchcontrols::RectF(7, 7, 9, 9), "Custom_4", PORT_ACT_CUSTOM_3, false, false, "Custom 4 (K)", touchcontrols::COLOUR_BLUE1));
-    tcCustomButtons->addControl(new touchcontrols::Button("E", touchcontrols::RectF(5, 9, 7, 11), "Custom_5", PORT_ACT_CUSTOM_4, false, false, "Custom 5 (L)", touchcontrols::COLOUR_GREEN2));
-    tcCustomButtons->addControl(new touchcontrols::Button("F", touchcontrols::RectF(7, 9, 9, 11), "Custom_6", PORT_ACT_CUSTOM_5, false, false, "Custom 6 (M)", touchcontrols::COLOUR_GREEN2));
+    tcCustomButtons->addControl(new touchcontrols::Button("D", touchcontrols::RectF(7, 7, 9, 9), "Custom_4", PORT_ACT_CUSTOM_3, false, false, "Custom 4 (O)", touchcontrols::COLOUR_BLUE1));
+    tcCustomButtons->addControl(new touchcontrols::Button("E", touchcontrols::RectF(5, 9, 7, 11), "Custom_5", PORT_ACT_CUSTOM_4, false, false, "Custom 5 (Q)", touchcontrols::COLOUR_GREEN2));
+    tcCustomButtons->addControl(new touchcontrols::Button("F", touchcontrols::RectF(7, 9, 9, 11), "Custom_6", PORT_ACT_CUSTOM_5, false, false, "Custom 6 (U)", touchcontrols::COLOUR_GREEN2));
 
-    tcCustomButtons->addControl(new touchcontrols::Button("G", touchcontrols::RectF(5, 11, 7, 13), "custom_a", PORT_ACT_CUSTOM_6, false, true, "Custom 7 (N)", touchcontrols::COLOUR_NONE));
-    tcCustomButtons->addControl(new touchcontrols::Button("H", touchcontrols::RectF(7, 11, 9, 13), "custom_b", PORT_ACT_CUSTOM_7, false, true, "Custom 8 (O)", touchcontrols::COLOUR_NONE));
-    tcCustomButtons->addControl(new touchcontrols::Button("I", touchcontrols::RectF(5, 13, 7, 15), "custom_c", PORT_ACT_CUSTOM_8, false, true, "Custom 9 (P)", touchcontrols::COLOUR_NONE));
-    tcCustomButtons->addControl(new touchcontrols::Button("J", touchcontrols::RectF(7, 13, 9, 15), "custom_d", PORT_ACT_CUSTOM_9, false, true, "Custom 10 (Q)", touchcontrols::COLOUR_NONE));
+    tcCustomButtons->addControl(new touchcontrols::Button("G", touchcontrols::RectF(5, 11, 7, 13), "custom_a", PORT_ACT_CUSTOM_6, false, true, "Custom 7 (V)", touchcontrols::COLOUR_NONE));
+    tcCustomButtons->addControl(new touchcontrols::Button("H", touchcontrols::RectF(7, 11, 9, 13), "custom_b", PORT_ACT_CUSTOM_7, false, true, "Custom 8 (X)", touchcontrols::COLOUR_NONE));
+    tcCustomButtons->addControl(new touchcontrols::Button("I", touchcontrols::RectF(5, 13, 7, 15), "custom_c", PORT_ACT_CUSTOM_8, false, true, "Custom 9 (Y)", touchcontrols::COLOUR_NONE));
+    tcCustomButtons->addControl(new touchcontrols::Button("J", touchcontrols::RectF(7, 13, 9, 15), "custom_d", PORT_ACT_CUSTOM_9, false, true, "Custom 10 (F7)", touchcontrols::COLOUR_NONE));
 
     touchcontrols::QuadSlide *qs1 = new touchcontrols::QuadSlide("quad_slide_1", touchcontrols::RectF(10, 7, 12, 9), "quad_slide", "slide_arrow", PORT_ACT_CUSTOM_10, PORT_ACT_CUSTOM_11,
-                                                                 PORT_ACT_CUSTOM_12, PORT_ACT_CUSTOM_13, false, "Quad Slide 1 (R - U)");
+                                                                 PORT_ACT_CUSTOM_12, PORT_ACT_CUSTOM_13, false, "Quad Slide 1 (F8, F9, F11, F12)");
     tcCustomButtons->addControl(qs1);
 
     touchcontrols::QuadSlide *qs2 = new touchcontrols::QuadSlide("quad_slide_2", touchcontrols::RectF(14, 7, 16, 9), "quad_slide", "slide_arrow", PORT_ACT_CUSTOM_14, PORT_ACT_CUSTOM_15,
-                                                                 PORT_ACT_CUSTOM_16, PORT_ACT_CUSTOM_17, false, "Quad Slide 2 (V - Y)");
+                                                                 PORT_ACT_CUSTOM_16, PORT_ACT_CUSTOM_17, false, "Quad Slide 2 (Ins, Home, PgUp, Del)");
     tcCustomButtons->addControl(qs2);
 
     qs1->signal.connect(sigc::mem_fun(this, &TouchInterface::customButton));

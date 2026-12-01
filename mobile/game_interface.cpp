@@ -47,11 +47,11 @@ static bool s_autoRenderer = true; // No --opentouch-gpu from the launcher.
 static const float MOVE_DEADZONE = 0.05f;
 
 // Look. Mouse mode: screen fractions to the engine's touch-camera window units.
-// Joystick mode: the base's rate to radians per second (about the gamepad's speeds).
+// Joystick mode (gamepad stick, -1..1): radians per second, the engine's own gamepad speeds.
 #define LOOK_MOUSE_YAW_SCALE   2.0f
 #define LOOK_MOUSE_PITCH_SCALE 2.0f
-#define LOOK_JOY_YAW_SCALE     0.35f
-#define LOOK_JOY_PITCH_SCALE   1.25f
+#define LOOK_JOY_YAW_SCALE     OpenBlood2::gamepad_yaw_speed
+#define LOOK_JOY_PITCH_SCALE   OpenBlood2::gamepad_pitch_speed
 
 static std::atomic<bool> s_held[OpenBlood2::input_action_count];
 static std::atomic<int> s_presses[OpenBlood2::input_action_count]; // Queued down edges.
@@ -156,6 +156,17 @@ static void sendKey(int state, SDL_Scancode scancode)
     SDL_PushEvent(&ev);
 }
 
+// The launcher sends menu actions from the pad on every screen; in play their keys turn, look and use items.
+static void menuKey(int state, SDL_Scancode scancode)
+{
+    static std::atomic<bool> down[SDL_SCANCODE_COUNT];
+    // A release always follows its press, whatever the screen has become.
+    if (state ? OT::Screen(s_screen.load()) == OT::Screen::Game : !down[scancode])
+        return;
+    down[scancode] = state != 0;
+    sendKey(state, scancode);
+}
+
 void PortableBackButton(void)
 {
     sendKey(1, SDL_SCANCODE_ESCAPE);
@@ -196,19 +207,18 @@ void PortableAction(int state, int action)
         return;
     }
 
-    // Menu keys: the menus read raw SDL keys. Never gated on the screen mode, so a
-    // release can't get lost when the mode flips between press and release.
+    // The menus read raw SDL keys.
     switch (action)
     {
-        case PORT_ACT_MENU_UP:      sendKey(state, SDL_SCANCODE_UP); return;
-        case PORT_ACT_MENU_DOWN:    sendKey(state, SDL_SCANCODE_DOWN); return;
-        case PORT_ACT_MENU_LEFT:    sendKey(state, SDL_SCANCODE_LEFT); return;
-        case PORT_ACT_MENU_RIGHT:   sendKey(state, SDL_SCANCODE_RIGHT); return;
-        case PORT_ACT_MENU_SELECT:  sendKey(state, SDL_SCANCODE_RETURN); return;
+        case PORT_ACT_MENU_UP:      menuKey(state, SDL_SCANCODE_UP); return;
+        case PORT_ACT_MENU_DOWN:    menuKey(state, SDL_SCANCODE_DOWN); return;
+        case PORT_ACT_MENU_LEFT:    menuKey(state, SDL_SCANCODE_LEFT); return;
+        case PORT_ACT_MENU_RIGHT:   menuKey(state, SDL_SCANCODE_RIGHT); return;
+        case PORT_ACT_MENU_SELECT:  menuKey(state, SDL_SCANCODE_RETURN); return;
         case PORT_ACT_MENU_BACK:
-        case PORT_ACT_MENU_ABORT:
+        case PORT_ACT_MENU_ABORT:   menuKey(state, SDL_SCANCODE_ESCAPE); return;
         case PORT_ACT_MENU_SHOW:    sendKey(state, SDL_SCANCODE_ESCAPE); return;
-        case PORT_ACT_MENU_CONFIRM: sendKey(state, SDL_SCANCODE_Y); return;
+        case PORT_ACT_MENU_CONFIRM: menuKey(state, SDL_SCANCODE_Y); return;
 
         case PORT_ACT_MOUSE_LEFT:   MouseButton(state, BUTTON_PRIMARY); return;
         case PORT_ACT_MOUSE_RIGHT:  MouseButton(state, BUTTON_SECONDARY); return;
@@ -254,6 +264,11 @@ void PortableAction(int state, int action)
         case PORT_ACT_FLASH_LIGHT:      hold(state, InputAction::Flashlight); break;
         case PORT_ACT_ZOOM_IN:          hold(state, InputAction::Binoculars); break;
         case PORT_ACT_DF_NIGHT_VISION:  hold(state, InputAction::NightGoggles); break;
+        case PORT_ACT_B2_EYE:           hold(state, InputAction::TheEye); break;
+        case PORT_ACT_B2_DETONATE:      hold(state, InputAction::Detonate); break;
+
+        case PORT_ACT_B2_DROP_WEAPON:   press(state, InputAction::DropWeapon); break;
+        case PORT_ACT_B2_TURN_AROUND:   press(state, InputAction::TurnAround); break;
 
         case PORT_ACT_THIRD_PERSON: press(state, InputAction::ThirdPerson); break;
         case PORT_ACT_MAP:          press(state, InputAction::Objectives); break;
@@ -292,7 +307,7 @@ void PortableMoveSide(float strafe)
     s_moveSide = std::clamp(strafe, -1.0f, 1.0f);
 }
 
-// The base's look values: positive yaw turns left, positive pitch looks up.
+// The base's look values: positive yaw turns left; positive pitch looks up in mouse mode, down in joystick mode.
 void PortableLookPitch(int mode, float pitch)
 {
     if (mode == LOOK_MODE_JOYSTICK)
@@ -368,16 +383,17 @@ touchscreemode_t PortableGetScreenMode()
             return TS_GAME;
         case OT::Screen::Movie:
         case OT::Screen::Blank:
+        case OT::Screen::Credits:
             return TS_BLANK;
         default:
             return TS_MENU;
     }
 }
 
-// The blank-screen tap: movies skip on Escape, the other screens continue on Enter.
+// The blank-screen tap: movies and the credits end on Escape, the other screens continue on Enter.
 extern "C" int OpenBlood2_BlankKey(void)
 {
-    return OT::Screen(s_screen.load()) == OT::Screen::Movie ? SDL_SCANCODE_ESCAPE : SDL_SCANCODE_RETURN;
+    return OT::Screen(s_screen.load()) == OT::Screen::Blank ? SDL_SCANCODE_RETURN : SDL_SCANCODE_ESCAPE;
 }
 
 // -------------------------------------------------------------------------
@@ -451,7 +467,7 @@ void OT::apply(MovementControls &controls, double seconds)
     float x = -s_yawMouse.exchange(0) * LOOK_MOUSE_YAW_SCALE;
     float y = -s_pitchMouse.exchange(0) * LOOK_MOUSE_PITCH_SCALE;
     x += -s_yawJoy * LOOK_JOY_YAW_SCALE * dt / OpenBlood2::touch_yaw_per_width;
-    y += -s_pitchJoy * LOOK_JOY_PITCH_SCALE * dt / OpenBlood2::touch_pitch_per_height;
+    y += s_pitchJoy * LOOK_JOY_PITCH_SCALE * dt / OpenBlood2::touch_pitch_per_height;
     controls.touch_x = std::clamp(controls.touch_x + x, -100.f, 100.f);
     controls.touch_y = std::clamp(controls.touch_y + y, -100.f, 100.f);
 }

@@ -1470,7 +1470,8 @@ namespace OpenBlood2
                 const bool screen_shown = input.movie_screen || input.title_screen || loading.visible();
 #ifdef BLOOD2_OPENTOUCH
                 OpenTouch::set_screen(input.movie_screen                            ? OpenTouch::Screen::Movie
-                                      : screen_shown || input.credits_screen        ? OpenTouch::Screen::Blank
+                                      : input.credits_screen                        ? OpenTouch::Screen::Credits
+                                      : screen_shown                                ? OpenTouch::Screen::Blank
                                       : !input.paused(menu) && !input.inspector && !input.message.active &&
                                               game->client_shell.m_bInWorld
                                           ? OpenTouch::Screen::Game

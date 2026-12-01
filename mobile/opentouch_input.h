@@ -14,10 +14,11 @@ namespace OpenBlood2::OpenTouch
 {
     enum class Screen
     {
-        Menu,  // Menus and text entry: tap-to-position mouse.
-        Game,  // Play: the game controls.
-        Movie, // Startup and cinematic movies: a tap skips (Escape).
-        Blank  // Title, loading and credits screens: a tap continues (Enter).
+        Menu,   // Menus and text entry: tap-to-position mouse.
+        Game,   // Play: the game controls.
+        Movie,  // Startup and cinematic movies: a tap skips (Escape).
+        Blank,  // Title and loading screens: a tap continues (Enter).
+        Credits // The credits roll: a tap leaves (Escape).
     };
     // Once per frame from the frontend.
     void set_screen(Screen screen);
